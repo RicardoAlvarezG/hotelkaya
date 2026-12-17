@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.out
+crash*.log
+
+# Variables privadas de Terraform
+*.tfvars
+*.tfvars.json
+
+# Configuraciones por ambiente sin secretos
+!infra/environments/dev/dev.tfvars
+!infra/environments/qa/qa.tfvars
+!infra/environments/prod/prod.tfvars
+
+# Credenciales y claves privadas
+.aws/
+*.pem
+*.key
+
+# Archivos locales
+.vscode/
+*.log
