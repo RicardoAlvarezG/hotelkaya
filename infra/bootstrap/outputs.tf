@@ -12,3 +12,8 @@ output "ecr_repository_url" {
   description = "URL del repositorio de imagenes Docker"
   value       = aws_ecr_repository.application.repository_url
 }
+
+output "github_ecr_publisher_role_arn" {
+  description = "Rol OIDC de GitHub Actions para publicar imagenes en ECR"
+  value       = aws_iam_role.github_ecr_publisher.arn
+}
