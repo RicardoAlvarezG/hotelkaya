@@ -1,0 +1,187 @@
+name: HotelKaya CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  application-tests:
+    name: Application unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run unit tests
+        run: python -m pytest tests/unit -v
+
+  docker-validation:
+    name: Docker validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker Compose
+        env:
+          DB_NAME: hotelkaya_ci
+          DB_USER: hotelkaya_ci
+          DB_PASSWORD: ci-placeholder-not-a-real-secret
+        run: docker compose config --quiet
+
+      - name: Build Docker image
+        run: docker build --tag hotelkaya:ci .
+
+  terraform-validation:
+    name: Terraform validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.16.4"
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infra
+
+      - name: Validate Terraform configurations
+        shell: bash
+        run: |
+          for directory in infra/bootstrap infra/environments/dev infra/environments/qa infra/environments/prod; do
+            echo "Validating $directory"
+            terraform -chdir="$directory" init -backend=false -input=false -lockfile=readonly -no-color
+            terraform -chdir="$directory" validate -no-color
+          done
+
+  tflint-validation:
+    name: TFLint validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize and run TFLint
+        run: |
+          docker run --rm \
+            --volume "$PWD/infra:/data:ro" \
+            --workdir /data \
+            --entrypoint /bin/sh \
+            ghcr.io/terraform-linters/tflint@sha256:1c595f42d794c32c45a6ea8b58655fd66433d4ca3b1bc631c574a48d120bd19f \
+            -c 'tflint --init --config=/data/.tflint.hcl && tflint --recursive --config=/data/.tflint.hcl'
+
+  checkov-validation:
+    name: Checkov validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        directory:
+          - bootstrap
+          - environments/dev
+          - environments/qa
+          - environments/prod
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Checkov
+        run: |
+          docker run --rm \
+            --network none \
+            --volume "$PWD/infra:/infra:ro" \
+            bridgecrew/checkov@sha256:acd111fb24e3d81856817aa2fbd113f39f0d40fcc895fb7670e5421731a053bc \
+            --directory "/infra/${{ matrix.directory }}" \
+            --framework terraform \
+            --skip-download
+
+  ansible-validation:
+    name: Ansible validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Build Ansible controller
+        run: docker build --platform linux/amd64 --tag hotelkaya-ansible:ci ./ansible
+
+      - name: Generate test inventory
+        run: python ansible/tests/make_test_inventory.py
+
+      - name: Validate inventory and playbook syntax
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,source=$PWD/ansible,target=/workspace,readonly" \
+            -e ANSIBLE_CONFIG=/workspace/ansible.cfg \
+            -w /workspace \
+            hotelkaya-ansible:ci \
+            sh -c "ansible-inventory -i inventory/generated/test.json --graph && ansible-playbook -i inventory/generated/test.json playbooks/deploy.yml --syntax-check"
+
+      - name: Test Ansible templates
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,source=$PWD/ansible,target=/workspace,readonly" \
+            -e ANSIBLE_CONFIG=/workspace/ansible.cfg \
+            -w /workspace \
+            hotelkaya-ansible:ci \
+            ansible-playbook -i inventory/generated/test.json tests/test_templates.yml
+
+      - name: Run Ansible unit tests
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,source=$PWD/ansible,target=/workspace,readonly" \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -w /workspace \
+            hotelkaya-ansible:ci \
+            python -m unittest discover -s tests -v
