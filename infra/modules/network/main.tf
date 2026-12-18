@@ -1,14 +1,6 @@
-data "aws_availability_zones" "available" {
-  state = "available"
-
-  filter {
-    name   = "opt-in-status"
-    values = ["opt-in-not-required"]
-  }
-}
 
 locals {
-  azs = sort(data.aws_availability_zones.available.names)
+  azs = var.availability_zones
 
   database_subnets = {
     a = {
@@ -24,6 +16,8 @@ locals {
 }
 
 resource "aws_vpc" "main" {
+
+  #checkov:skip=CKV2_AWS_11:Flow Log configurado mediante module.observability; verificar en despliegue.
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true

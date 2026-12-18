@@ -39,3 +39,24 @@ variable "db_allocated_storage" {
   description = "Almacenamiento RDS en GiB"
   type        = number
 }
+
+variable "ec2_instance_type" {
+  description = "Tipo de instancia EC2"
+  type        = string
+}
+
+variable "ec2_root_volume_size" {
+  description = "Capacidad del disco de EC2"
+  type        = number
+}
+
+variable "notification_email" {
+  description = "Correo de prueba para las notificaciones"
+  type        = string
+  sensitive   = true
+}
+
+variable "availability_zones" {
+  description = "Zonas de disponibilidad del ambiente"
+  type        = list(string)
+}

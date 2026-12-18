@@ -1,10 +1,14 @@
 resource "aws_security_group" "application" {
+  #checkov:skip=CKV2_AWS_5:Security Group asociado a EC2 mediante module.compute.
+
   name        = "${var.name}-app-sg"
   description = "Acceso de salida para la aplicacion"
   vpc_id      = aws_vpc.main.id
 }
 
 resource "aws_security_group" "database" {
+  #checkov:skip=CKV2_AWS_5:Security Group asociado a RDS mediante module.database.
+
   name        = "${var.name}-db-sg"
   description = "Acceso privado a PostgreSQL"
   vpc_id      = aws_vpc.main.id

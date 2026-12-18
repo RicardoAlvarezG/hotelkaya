@@ -12,3 +12,13 @@ variable "vpc_cidr" {
     error_message = "La VPC debe utilizar un bloque CIDR IPv4 /16."
   }
 }
+
+variable "availability_zones" {
+  description = "Dos zonas de disponibilidad fijas"
+  type        = list(string)
+
+  validation {
+    condition     = length(var.availability_zones) == 2 && length(distinct(var.availability_zones)) == 2
+    error_message = "Se requieren dos zonas de disponibilidad diferentes."
+  }
+}
