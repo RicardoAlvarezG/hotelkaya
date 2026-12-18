@@ -1,0 +1,28 @@
+---
+- name: Configurar y desplegar HotelKaya
+  hosts: hotelkaya
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Esperar conexion mediante SSM
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+        connect_timeout: 30
+        sleep: 10
+
+    - name: Obtener informacion del servidor
+      ansible.builtin.setup:
+
+    - name: Validar sistema operativo
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: "El servidor debe utilizar Ubuntu 24.04."
+
+  roles:
+    - server
+    - deployment

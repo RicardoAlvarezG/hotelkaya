@@ -1,0 +1,12 @@
+{{ {
+    "environment": hotelkaya_environment,
+    "aws_region": hotelkaya_aws_region,
+    "image": hotelkaya_image,
+    "ecr_repository": hotelkaya_ecr_repository,
+    "db_host": hotelkaya_db_host,
+    "db_port": hotelkaya_db_port | int,
+    "db_name": hotelkaya_db_name,
+    "db_secret_arn": hotelkaya_db_secret_arn,
+    "log_group": hotelkaya_log_group,
+    "notification_function": hotelkaya_notification_function
+} | to_nice_json }}

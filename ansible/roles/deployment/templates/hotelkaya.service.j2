@@ -1,0 +1,41 @@
+[Unit]
+Description=HotelKaya Application
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+RuntimeDirectory=hotelkaya
+RuntimeDirectoryMode=0700
+UMask=0077
+
+ExecStartPre=-/usr/bin/docker rm -f hotelkaya-app
+ExecStartPre=/opt/hotelkaya-deploy/venv/bin/python /opt/hotelkaya-deploy/prepare.py
+
+ExecStart=/usr/bin/docker run --rm \
+    --name hotelkaya-app \
+    --env-file /run/hotelkaya/app.env \
+    --publish 127.0.0.1:8080:8080 \
+    --mount type=bind,source=/etc/hotelkaya/rds-ca.pem,target=/etc/hotelkaya/rds-ca.pem,readonly \
+    --cap-drop ALL \
+    --security-opt no-new-privileges=true \
+    --log-driver awslogs \
+    --log-opt awslogs-region={{ hotelkaya_aws_region }} \
+    --log-opt awslogs-group={{ hotelkaya_log_group }} \
+    --log-opt awslogs-stream=hotelkaya-app \
+    --log-opt awslogs-create-group=false \
+    {{ hotelkaya_image }}
+
+ExecStop=-/usr/bin/docker stop --time 25 hotelkaya-app
+
+Restart=always
+RestartSec=10
+TimeoutStartSec=600
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target
