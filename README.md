@@ -86,7 +86,30 @@ sin habilitar acceso SSH público.
 | Terraform Validate | Correcto |
 | TFLint | Sin incidencias reportadas |
 | Checkov | Sin comprobaciones fallidas |
-| Pytest | 8 pruebas unitarias aprobadas |
+| Pytest | 15 pruebas unitarias aprobadas |
+
+## Notificaciones de reservas
+
+Después de confirmar una reserva en PostgreSQL,
+la aplicación solicita una invocación asíncrona
+de AWS Lambda mediante Boto3.
+
+Lambda publica la notificación en Amazon SNS.
+
+Las notificaciones se habilitan mediante la variable
+NOTIFICATION_FUNCTION_NAME.
+
+En el entorno local permanecen desactivadas para
+evitar llamadas a AWS.
+
+Los errores de comunicación con AWS no invalidan
+una reserva previamente guardada.
+
+El mecanismo no garantiza la entrega de todas las
+notificaciones si falla la solicitud inicial a Lambda.
+
+La entrega real mediante SNS queda pendiente de
+verificación durante el despliegue en AWS.
 
 ## Seguridad
 
@@ -107,7 +130,7 @@ académica temporal utilizando datos sintéticos.
 - [x] Desarrollo de módulos Terraform.
 - [x] Configuración de ambientes DEV, QA y PROD.
 - [x] Validaciones estáticas de infraestructura.
-- [ ] Integración de notificaciones con la aplicación.
+- [x] Integración de notificaciones con la aplicación y pruebas simuladas.
 - [ ] Automatización mediante Ansible.
 - [ ] Implementación de CI/CD con GitHub Actions.
 - [ ] Estimación de costos.

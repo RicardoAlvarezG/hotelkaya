@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from psycopg.errors import ExclusionViolation
 
 from ..db import get_connection
+from .notifications import notify_reservation_created
 
 
 class ReservationError(Exception):
@@ -122,7 +123,11 @@ def create_reservation(data):
         raise ReservationError(
             "La habitacion no esta disponible en esas fechas.",
             409,
-        )
+            )
+
+    notify_reservation_created(
+        reservation["confirmation_code"]
+    )
 
     return reservation
 
