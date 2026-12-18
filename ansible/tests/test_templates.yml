@@ -1,0 +1,62 @@
+---
+- name: Validar plantillas de HotelKaya
+  hosts: hotelkaya
+  gather_facts: false
+  become: false
+
+  vars:
+    ansible_connection: local
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  tasks:
+    - name: Crear directorio temporal de prueba
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: hotelkaya-test-
+      register: test_dir
+
+    - name: Validar archivos generados
+      block:
+        - name: Generar configuracion JSON
+          ansible.builtin.template:
+            src: "{{ playbook_dir }}/../roles/deployment/templates/config.json.j2"
+            dest: "{{ test_dir.path }}/config.json"
+            mode: "0600"
+
+        - name: Generar configuracion systemd
+          ansible.builtin.template:
+            src: "{{ playbook_dir }}/../roles/deployment/templates/hotelkaya.service.j2"
+            dest: "{{ test_dir.path }}/hotelkaya.service"
+            mode: "0644"
+
+        - name: Leer configuracion JSON
+          ansible.builtin.slurp:
+            src: "{{ test_dir.path }}/config.json"
+          register: config_file
+
+        - name: Leer configuracion systemd
+          ansible.builtin.slurp:
+            src: "{{ test_dir.path }}/hotelkaya.service"
+          register: service_file
+
+        - name: Interpretar archivos
+          ansible.builtin.set_fact:
+            deployment_config: "{{ config_file.content | b64decode | from_json }}"
+            service_text: "{{ service_file.content | b64decode }}"
+
+        - name: Comprobar configuraciones
+          ansible.builtin.assert:
+            that:
+              - deployment_config.environment == hotelkaya_environment
+              - deployment_config.image == hotelkaya_image
+              - deployment_config.db_port == 5432
+              - "'db_password' not in deployment_config"
+              - "'--publish 127.0.0.1:8080:8080' in service_text"
+              - "'--log-driver awslogs' in service_text"
+              - "hotelkaya_image in service_text"
+
+      always:
+        - name: Eliminar archivos de prueba
+          ansible.builtin.file:
+            path: "{{ test_dir.path }}"
+            state: absent

@@ -1,0 +1,18 @@
+---
+- name: Instalar dependencias del servidor
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - docker.io
+      - python3-venv
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 180
+
+- name: Habilitar e iniciar Docker
+  ansible.builtin.service:
+    name: docker
+    enabled: true
+    state: started

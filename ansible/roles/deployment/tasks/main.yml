@@ -1,0 +1,91 @@
+---
+- name: Crear directorio de configuracion
+  ansible.builtin.file:
+    path: /etc/hotelkaya
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Crear directorio de despliegue
+  ansible.builtin.file:
+    path: /opt/hotelkaya-deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Instalar Boto3 en entorno virtual
+  ansible.builtin.pip:
+    name: boto3==1.45.3
+    virtualenv: /opt/hotelkaya-deploy/venv
+    virtualenv_command: /usr/bin/python3 -m venv
+    state: present
+  notify: Reiniciar HotelKaya
+
+- name: Descargar certificado CA de Amazon RDS
+  ansible.builtin.get_url:
+    url: "https://truststore.pki.rds.amazonaws.com/{{ hotelkaya_aws_region }}/{{ hotelkaya_aws_region }}-bundle.pem"
+    dest: /etc/hotelkaya/rds-ca.pem
+    owner: root
+    group: root
+    mode: "0644"
+    validate_certs: true
+    force: true
+  notify: Reiniciar HotelKaya
+
+- name: Configurar parametros del despliegue
+  ansible.builtin.template:
+    src: config.json.j2
+    dest: /etc/hotelkaya/config.json
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reiniciar HotelKaya
+
+- name: Instalar script de preparacion
+  ansible.builtin.copy:
+    src: prepare.py
+    dest: /opt/hotelkaya-deploy/prepare.py
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Reiniciar HotelKaya
+
+- name: Crear servicio HotelKaya
+  ansible.builtin.template:
+    src: hotelkaya.service.j2
+    dest: /etc/systemd/system/hotelkaya.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar HotelKaya
+
+- name: Validar configuracion de systemd
+  ansible.builtin.command:
+    argv:
+      - systemd-analyze
+      - verify
+      - /etc/systemd/system/hotelkaya.service
+  changed_when: false
+
+- name: Ejecutar reinicios pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Garantizar que HotelKaya este iniciado
+  ansible.builtin.systemd_service:
+    name: hotelkaya.service
+    enabled: true
+    state: started
+
+- name: Verificar disponibilidad de la aplicacion
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8080/health
+    method: GET
+    status_code: 200
+    use_proxy: false
+  register: hotelkaya_health
+  until: hotelkaya_health.status == 200
+  retries: 24
+  delay: 5
+  changed_when: false

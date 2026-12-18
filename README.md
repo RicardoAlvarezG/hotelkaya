@@ -121,6 +121,53 @@ Checkov se encuentran documentadas en:
 La infraestructura está diseñada para una demostración
 académica temporal utilizando datos sintéticos.
 
+## Automatizacion con Ansible
+
+Ansible permite configurar las instancias EC2 y automatizar
+el despliegue de HotelKaya en los ambientes DEV, QA y PROD.
+
+### Caracteristicas
+
+- Ejecucion de Ansible mediante Docker.
+- Conexion a EC2 mediante AWS Systems Manager, sin SSH.
+- Inventario generado a partir de los outputs de Terraform.
+- Instalacion y configuracion de Docker en Ubuntu.
+- Descarga de imagenes desde Amazon ECR mediante digest.
+- Obtencion de credenciales desde AWS Secrets Manager.
+- Conexion cifrada a PostgreSQL con validacion de certificados.
+- Inicializacion del esquema de base de datos.
+- Administracion del contenedor mediante systemd.
+- Envio de registros a Amazon CloudWatch.
+- Verificacion del endpoint de salud de la aplicacion.
+
+### Estructura
+
+- `ansible/inventory/`: generacion de inventarios.
+- `ansible/playbooks/`: procedimientos de despliegue.
+- `ansible/roles/server/`: configuracion del servidor.
+- `ansible/roles/deployment/`: despliegue de la aplicacion.
+- `ansible/tests/`: pruebas automatizadas.
+
+### Validaciones locales
+
+Se verificaron la construccion de la imagen de Ansible,
+la sintaxis del playbook, la generacion de inventarios,
+las plantillas de configuracion y las 10 pruebas unitarias.
+
+Las pruebas se ejecutaron sin conexion a AWS.
+
+### Consideraciones de seguridad
+
+Las credenciales de PostgreSQL se recuperan directamente
+desde la instancia EC2 y no se almacenan en Git.
+
+Para esta demostracion academica se utilizan las credenciales
+administradas de RDS. En un ambiente productivo se recomienda
+un usuario de base de datos con privilegios limitados.
+
+La validacion integral del despliegue queda pendiente
+hasta el aprovisionamiento de la infraestructura en AWS.
+
 ## Estado del proyecto
 
 - [x] Desarrollo de la aplicación web.
